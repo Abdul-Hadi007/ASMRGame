@@ -34,6 +34,12 @@ enum class GameLevel(
         codeLabel = "LEVEL 03",
         title = "Sole Rescue",
         subtitle = "Clean the sole, remove debris, and patch the scrape."
+    ),
+    LEVEL_4(
+        levelNumber = 4,
+        codeLabel = "LEVEL 04",
+        title = "Heel Repair",
+        subtitle = "Scrape, buff, and moisturize the heel."
     )
 }
 
@@ -43,12 +49,16 @@ data class LevelProgressState(
     val level2Completed: Boolean = false,
     val level2Stars: Int = 0,
     val level3Completed: Boolean = false,
-    val level3Stars: Int = 0
+    val level3Stars: Int = 0,
+    val level4Completed: Boolean = false,
+    val level4Stars: Int = 0
 ) {
     val isLevel2Unlocked: Boolean
         get() = level1Completed || level1Stars > 0
     val isLevel3Unlocked: Boolean
         get() = level2Completed || level2Stars > 0
+    val isLevel4Unlocked: Boolean
+        get() = level3Completed || level3Stars > 0
 }
 
 object LevelProgressStorage {
@@ -59,6 +69,8 @@ object LevelProgressStorage {
     private const val KEY_LEVEL_2_STARS = "level_2_stars"
     private const val KEY_LEVEL_3_COMPLETED = "level_3_completed"
     private const val KEY_LEVEL_3_STARS = "level_3_stars"
+    private const val KEY_LEVEL_4_COMPLETED = "level_4_completed"
+    private const val KEY_LEVEL_4_STARS = "level_4_stars"
     private const val KEY_HIGHEST_UNLOCKED = "highest_unlocked_level"
 
     fun load(context: Context): LevelProgressState {
@@ -67,8 +79,10 @@ object LevelProgressStorage {
         val highestUnlocked = prefs.getInt(KEY_HIGHEST_UNLOCKED, 1)
         val l2Stars = prefs.getInt(KEY_LEVEL_2_STARS, 0).coerceIn(0, 3)
         val l3Stars = prefs.getInt(KEY_LEVEL_3_STARS, 0).coerceIn(0, 3)
+        val l4Stars = prefs.getInt(KEY_LEVEL_4_STARS, 0).coerceIn(0, 3)
 
-        val l3Completed = prefs.getBoolean(KEY_LEVEL_3_COMPLETED, false) || l3Stars > 0 || highestUnlocked >= 4
+        val l4Completed = prefs.getBoolean(KEY_LEVEL_4_COMPLETED, false) || l4Stars > 0 || highestUnlocked >= 5
+        val l3Completed = prefs.getBoolean(KEY_LEVEL_3_COMPLETED, false) || l3Stars > 0 || highestUnlocked >= 4 || l4Completed
         val l2Completed = prefs.getBoolean(KEY_LEVEL_2_COMPLETED, false) || l2Stars > 0 || highestUnlocked >= 3 || l3Completed
         val l1Completed = prefs.getBoolean(KEY_LEVEL_1_COMPLETED, false) ||
             l1Stars > 0 ||
@@ -81,7 +95,9 @@ object LevelProgressStorage {
             level2Completed = l2Completed,
             level2Stars = if (l2Completed && l2Stars == 0) 3 else l2Stars,
             level3Completed = l3Completed,
-            level3Stars = if (l3Completed && l3Stars == 0) 3 else l3Stars
+            level3Stars = if (l3Completed && l3Stars == 0) 3 else l3Stars,
+            level4Completed = l4Completed,
+            level4Stars = if (l4Completed && l4Stars == 0) 3 else l4Stars
         )
     }
 
@@ -108,6 +124,14 @@ object LevelProgressStorage {
                 editor.putBoolean(KEY_LEVEL_3_COMPLETED, true)
                 editor.putInt(KEY_LEVEL_3_STARS, maxOf(current.level3Stars, clampedStars))
                 editor.putInt(KEY_HIGHEST_UNLOCKED, maxOf(4, prefs.getInt(KEY_HIGHEST_UNLOCKED, 1)))
+            }
+            GameLevel.LEVEL_4 -> {
+                editor.putBoolean(KEY_LEVEL_1_COMPLETED, true)
+                editor.putBoolean(KEY_LEVEL_2_COMPLETED, true)
+                editor.putBoolean(KEY_LEVEL_3_COMPLETED, true)
+                editor.putBoolean(KEY_LEVEL_4_COMPLETED, true)
+                editor.putInt(KEY_LEVEL_4_STARS, maxOf(current.level4Stars, clampedStars))
+                editor.putInt(KEY_HIGHEST_UNLOCKED, maxOf(5, prefs.getInt(KEY_HIGHEST_UNLOCKED, 1)))
             }
         }
         editor.commit()
@@ -898,3 +922,53 @@ data class FoamBubbleSprite(
         return life > 0f
     }
 }
+
+// =============================================================
+// LEVEL 4 — HEEL REPAIR MODEL & DATA STRUCTURES
+// =============================================================
+
+enum class HeelToolType(val displayName: String) {
+    FOOT_SCRAPER("Foot Scraper"),
+    PUMICE_STONE("Pumice Stone"),
+    FOOT_MASK("Foot Mask"),
+    LOTION("Lotion")
+}
+
+enum class HeelGameStep(
+    val stepNumber: Int,
+    val title: String,
+    val subtitle: String,
+    val recommendedTool: HeelToolType
+) {
+    SCRAPE_DRY_SKIN(
+        stepNumber = 1,
+        title = "Scrape dry skin",
+        subtitle = "Gently remove cracked skin from the heel.",
+        recommendedTool = HeelToolType.FOOT_SCRAPER
+    ),
+    BUFF_ROUGH_PATCHES(
+        stepNumber = 2,
+        title = "Buff rough patches",
+        subtitle = "Rub the pumice stone to smooth the heel.",
+        recommendedTool = HeelToolType.PUMICE_STONE
+    ),
+    APPLY_FOOT_MASK(
+        stepNumber = 3,
+        title = "Apply foot mask",
+        subtitle = "Wrap the heel with the hydrating mask.",
+        recommendedTool = HeelToolType.FOOT_MASK
+    ),
+    MOISTURIZE_HEEL(
+        stepNumber = 4,
+        title = "Moisturize the heel",
+        subtitle = "Massage lotion in for a silky finish.",
+        recommendedTool = HeelToolType.LOTION
+    ),
+    COMPLETED(
+        stepNumber = 4,
+        title = "Heel is restored!",
+        subtitle = "Smooth, hydrated, and silky soft!",
+        recommendedTool = HeelToolType.LOTION
+    )
+}
+

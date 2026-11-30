@@ -194,7 +194,8 @@ fun MakeoverGameScreen(
                     currentLevel = when {
                         !progressState.isLevel2Unlocked -> GameLevel.LEVEL_1
                         !progressState.isLevel3Unlocked -> GameLevel.LEVEL_2
-                        else -> GameLevel.LEVEL_3
+                        !progressState.isLevel4Unlocked -> GameLevel.LEVEL_3
+                        else -> GameLevel.LEVEL_4
                     }
                     currentScreen = GameScreen.GAMEPLAY
                 },
@@ -230,6 +231,13 @@ fun MakeoverGameScreen(
                     if (progressState.isLevel3Unlocked) {
                         appAudio.playButtonClick()
                         currentLevel = GameLevel.LEVEL_3
+                        currentScreen = GameScreen.GAMEPLAY
+                    }
+                },
+                onPlayLevel4 = {
+                    if (progressState.isLevel4Unlocked) {
+                        appAudio.playButtonClick()
+                        currentLevel = GameLevel.LEVEL_4
                         currentScreen = GameScreen.GAMEPLAY
                     }
                 }
@@ -440,7 +448,8 @@ fun LevelSelectScreen(
     onBack: () -> Unit,
     onPlayLevel1: () -> Unit,
     onPlayLevel2: () -> Unit,
-    onPlayLevel3: () -> Unit = {}
+    onPlayLevel3: () -> Unit = {},
+    onPlayLevel4: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -522,6 +531,12 @@ fun LevelSelectScreen(
                         req = "Finish Level 2 to unlock.",
                         rowTag = "lockedLevel3Row"
                     )
+                    LockedLevelRow(
+                        levelNum = "04",
+                        title = GameLevel.LEVEL_4.title,
+                        req = "Finish Level 3 to unlock.",
+                        rowTag = "lockedLevel4Row"
+                    )
                 }
 
                 !progressState.isLevel3Unlocked -> {
@@ -588,10 +603,16 @@ fun LevelSelectScreen(
                         req = "Finish Level 2 to unlock.",
                         rowTag = "lockedLevel3Row"
                     )
+                    LockedLevelRow(
+                        levelNum = "04",
+                        title = GameLevel.LEVEL_4.title,
+                        req = "Finish Level 3 to unlock.",
+                        rowTag = "lockedLevel4Row"
+                    )
                 }
 
-                else -> {
-                    // LEVEL 1 & LEVEL 2 COMPLETED, LEVEL 3 — SOLE RESCUE EXPANDED:
+                !progressState.isLevel4Unlocked -> {
+                    // LEVEL 1 & LEVEL 2 COMPLETED, LEVEL 3 — SOLE RESCUE EXPANDED, LEVEL 4 LOCKED:
                     CompletedLevelRow(
                         levelNum = "01",
                         title = GameLevel.LEVEL_1.title,
@@ -680,15 +701,70 @@ fun LevelSelectScreen(
                             )
                         }
                     )
+
+                    LockedLevelRow(
+                        levelNum = "04",
+                        title = GameLevel.LEVEL_4.title,
+                        req = "Finish Level 3 to unlock.",
+                        rowTag = "lockedLevel4Row"
+                    )
+                }
+
+                else -> {
+                    // LEVEL 1, 2, 3 COMPLETED, LEVEL 4 — HEEL REPAIR EXPANDED:
+                    CompletedLevelRow(
+                        levelNum = "01",
+                        title = GameLevel.LEVEL_1.title,
+                        rowTag = "completedLevel1Row",
+                        replayTag = "level1ReplayButton",
+                        onReplay = onPlayLevel1
+                    )
+                    CompletedLevelRow(
+                        levelNum = "02",
+                        title = GameLevel.LEVEL_2.title,
+                        rowTag = "completedLevel2Row",
+                        replayTag = "level2ReplayButton",
+                        onReplay = onPlayLevel2
+                    )
+                    CompletedLevelRow(
+                        levelNum = "03",
+                        title = GameLevel.LEVEL_3.title,
+                        rowTag = "completedLevel3Row",
+                        replayTag = "level3ReplayButton",
+                        onReplay = onPlayLevel3
+                    )
+
+                    ExpandedLevelCard(
+                        codeLabel = GameLevel.LEVEL_4.codeLabel,
+                        title = GameLevel.LEVEL_4.title,
+                        subtitle = GameLevel.LEVEL_4.subtitle,
+                        earnedStars = progressState.level4Stars,
+                        previewLeftOfText = false,
+                        previewContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize(0.88f)
+                                    .clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.l4_preview_heel),
+                                    contentDescription = "Heel Repair Preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        },
+                        buttonContent = {
+                            PlayLevelButton(
+                                label = "Play Level 4",
+                                testTagName = "playLevel4Button",
+                                onClick = onPlayLevel4
+                            )
+                        }
+                    )
                 }
             }
-
-            LockedLevelRow(
-                levelNum = "04",
-                title = "The Big Cleanup",
-                req = "Finish Level 3 to unlock.",
-                rowTag = "lockedLevel4Row"
-            )
         }
     }
 }
@@ -1154,6 +1230,7 @@ fun GameplayScreen(
     var makeoverViewRef by remember { mutableStateOf<MakeoverView?>(null) }
     var nailViewRef by remember { mutableStateOf<NailMakeoverView?>(null) }
     var soleViewRef by remember { mutableStateOf<SoleMakeoverView?>(null) }
+    var heelViewRef by remember { mutableStateOf<HeelRepairSurfaceView?>(null) }
 
     var currentStep by remember { mutableStateOf(GameStep.CLEAN_DIRT) }
     var activeTool by remember { mutableStateOf<ToolType?>(null) }
@@ -1164,9 +1241,12 @@ fun GameplayScreen(
     var currentSoleStep by remember { mutableStateOf(SoleGameStep.WASH_DIRT) }
     var activeSoleTool by remember { mutableStateOf<SoleToolType?>(null) }
 
+    var currentHeelStep by remember { mutableStateOf(HeelGameStep.SCRAPE_DRY_SKIN) }
+    var activeHeelTool by remember { mutableStateOf<HeelToolType?>(null) }
+
     var stepProgress by remember { mutableFloatStateOf(0f) }
 
-    var secondsLeft by remember { mutableIntStateOf(201) } // 03:21 as in mockup
+    var secondsLeft by remember(level) { mutableIntStateOf(if (level == GameLevel.LEVEL_4) 180 else 201) }
     var isPaused by remember { mutableStateOf(false) }
     var showAddTimeAnim by remember { mutableStateOf(false) }
     var isHintActive by remember { mutableStateOf(false) }
@@ -1179,9 +1259,10 @@ fun GameplayScreen(
         makeoverViewRef?.cancelActiveTouchAndStopSounds()
         nailViewRef?.cancelActiveTouchAndStopSounds()
         soleViewRef?.cancelActiveTouchAndStopSounds()
+        heelViewRef?.audioManager?.stopActiveToolSound()
     }
 
-    LaunchedEffect(soundEnabled, vibrationEnabled, makeoverViewRef, nailViewRef, soleViewRef) {
+    LaunchedEffect(soundEnabled, vibrationEnabled, makeoverViewRef, nailViewRef, soleViewRef, heelViewRef) {
         effectiveAudio.isSoundEnabled = soundEnabled
         effectiveAudio.isVibrationEnabled = vibrationEnabled
         makeoverViewRef?.soundManager?.isSoundEnabled = soundEnabled
@@ -1190,6 +1271,8 @@ fun GameplayScreen(
         nailViewRef?.soundManager?.isVibrationEnabled = vibrationEnabled
         soleViewRef?.soundManager?.isSoundEnabled = soundEnabled
         soleViewRef?.soundManager?.isVibrationEnabled = vibrationEnabled
+        heelViewRef?.audioManager?.isSoundEnabled = soundEnabled
+        heelViewRef?.audioManager?.isVibrationEnabled = vibrationEnabled
     }
 
     LaunchedEffect(isPaused, isTimesUp, isLevelComplete) {
@@ -1268,21 +1351,25 @@ fun GameplayScreen(
         GameLevel.LEVEL_1 -> currentStep.title
         GameLevel.LEVEL_2 -> currentNailStep.title
         GameLevel.LEVEL_3 -> currentSoleStep.title
+        GameLevel.LEVEL_4 -> currentHeelStep.title
     }
     val bannerSubtitle = when (level) {
         GameLevel.LEVEL_1 -> currentStep.subtitle
         GameLevel.LEVEL_2 -> currentNailStep.subtitle
         GameLevel.LEVEL_3 -> currentSoleStep.subtitle
+        GameLevel.LEVEL_4 -> currentHeelStep.subtitle
     }
     val bannerStepNumber = when (level) {
         GameLevel.LEVEL_1 -> currentStep.stepNumber
         GameLevel.LEVEL_2 -> currentNailStep.stepNumber
         GameLevel.LEVEL_3 -> currentSoleStep.stepNumber
+        GameLevel.LEVEL_4 -> currentHeelStep.stepNumber
     }
     val bannerCompleted = when (level) {
         GameLevel.LEVEL_1 -> currentStep == GameStep.COMPLETED
         GameLevel.LEVEL_2 -> currentNailStep == NailGameStep.COMPLETED
         GameLevel.LEVEL_3 -> currentSoleStep == SoleGameStep.COMPLETED
+        GameLevel.LEVEL_4 -> currentHeelStep == HeelGameStep.COMPLETED
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -1316,18 +1403,27 @@ fun GameplayScreen(
                         }
                 )
 
-                if (level == GameLevel.LEVEL_3) {
-                    WoodenLevelTitlePlaque(
-                        title = "Sole Rescue",
-                        compact = compactMode
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.sign_gameplay_title),
-                        contentDescription = "Fix the Toes",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.height(if (compactMode) 42.dp else 48.dp)
-                    )
+                when (level) {
+                    GameLevel.LEVEL_3 -> {
+                        WoodenLevelTitlePlaque(
+                            title = "Sole Rescue",
+                            compact = compactMode
+                        )
+                    }
+                    GameLevel.LEVEL_4 -> {
+                        WoodenLevelTitlePlaque(
+                            title = "Heel Repair",
+                            compact = compactMode
+                        )
+                    }
+                    else -> {
+                        Image(
+                            painter = painterResource(id = R.drawable.sign_gameplay_title),
+                            contentDescription = "Fix the Toes",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(if (compactMode) 42.dp else 48.dp)
+                        )
+                    }
                 }
 
                 Image(
@@ -1474,6 +1570,37 @@ fun GameplayScreen(
                             }
                         )
                     }
+                    GameLevel.LEVEL_4 -> {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                HeelRepairSurfaceView(ctx).apply {
+                                    this.audioManager.isSoundEnabled = soundEnabled
+                                    this.audioManager.isVibrationEnabled = vibrationEnabled
+                                    onStepProgressChanged = { step, prog ->
+                                        currentHeelStep = step
+                                        stepProgress = prog
+                                    }
+                                    onStepCompletedListener = {
+                                        currentHeelStep = this.currentStep
+                                        activeHeelTool = null
+                                        stepProgress = 0f
+                                    }
+                                    onLevelCompletedListener = {
+                                        onLevelCompleted(GameLevel.LEVEL_4)
+                                        isLevelComplete = true
+                                    }
+                                    heelViewRef = this
+                                }
+                            },
+                            update = { view ->
+                                heelViewRef = view
+                            },
+                            onRelease = { view ->
+                                view.release()
+                            }
+                        )
+                    }
                 }
             }
 
@@ -1540,6 +1667,27 @@ fun GameplayScreen(
                         }
                     )
                 }
+                GameLevel.LEVEL_4 -> {
+                    HeelGameplayToolTray(
+                        selectedTool = activeHeelTool,
+                        recommendedTool = currentHeelStep.recommendedTool,
+                        currentStep = currentHeelStep,
+                        isHintActive = isHintActive,
+                        hintScale = hintScale,
+                        compact = compactMode,
+                        onSelectTool = { tool ->
+                            effectiveAudio.playButtonClick()
+                            if (activeHeelTool == tool) {
+                                activeHeelTool = null
+                                heelViewRef?.activeTool = null
+                            } else {
+                                activeHeelTool = tool
+                                heelViewRef?.activeTool = tool
+                            }
+                            if (isHintActive) isHintActive = false
+                        }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(if (compactMode) 6.dp else 8.dp))
@@ -1566,6 +1714,7 @@ fun GameplayScreen(
                                 GameLevel.LEVEL_1 -> makeoverViewRef?.showHint()
                                 GameLevel.LEVEL_2 -> nailViewRef?.showHint()
                                 GameLevel.LEVEL_3 -> soleViewRef?.showHint()
+                                GameLevel.LEVEL_4 -> heelViewRef?.showHint()
                             }
                         }
                 )
@@ -1599,7 +1748,7 @@ fun GameplayScreen(
                 onRestart = {
                     effectiveAudio.playButtonClick()
                     isPaused = false
-                    secondsLeft = 201
+                    secondsLeft = if (level == GameLevel.LEVEL_4) 180 else 201
                     stepProgress = 0f
                     when (level) {
                         GameLevel.LEVEL_1 -> {
@@ -1616,6 +1765,11 @@ fun GameplayScreen(
                             currentSoleStep = SoleGameStep.WASH_DIRT
                             activeSoleTool = null
                             soleViewRef?.resetLevel()
+                        }
+                        GameLevel.LEVEL_4 -> {
+                            currentHeelStep = HeelGameStep.SCRAPE_DRY_SKIN
+                            activeHeelTool = null
+                            heelViewRef?.resetLevel()
                         }
                     }
                 },
@@ -1645,7 +1799,7 @@ fun GameplayScreen(
                 onTryAgain = {
                     effectiveAudio.playButtonClick()
                     isTimesUp = false
-                    secondsLeft = 201
+                    secondsLeft = if (level == GameLevel.LEVEL_4) 180 else 201
                     stepProgress = 0f
                     when (level) {
                         GameLevel.LEVEL_1 -> {
@@ -1662,6 +1816,11 @@ fun GameplayScreen(
                             currentSoleStep = SoleGameStep.WASH_DIRT
                             activeSoleTool = null
                             soleViewRef?.resetLevel()
+                        }
+                        GameLevel.LEVEL_4 -> {
+                            currentHeelStep = HeelGameStep.SCRAPE_DRY_SKIN
+                            activeHeelTool = null
+                            heelViewRef?.resetLevel()
                         }
                     }
                 },
@@ -1684,7 +1843,8 @@ fun GameplayScreen(
                     when (level) {
                         GameLevel.LEVEL_1 -> onAdvanceToNextLevel(GameLevel.LEVEL_2)
                         GameLevel.LEVEL_2 -> onAdvanceToNextLevel(GameLevel.LEVEL_3)
-                        GameLevel.LEVEL_3 -> onNavigateLevels()
+                        GameLevel.LEVEL_3 -> onAdvanceToNextLevel(GameLevel.LEVEL_4)
+                        GameLevel.LEVEL_4 -> onNavigateLevels()
                     }
                 },
                 onLevelSelect = {
@@ -2317,6 +2477,134 @@ private fun SliderGoldArrowButton(
     }
 }
 
+@Composable
+private fun HeelGameplayToolTray(
+    selectedTool: HeelToolType?,
+    recommendedTool: HeelToolType,
+    currentStep: HeelGameStep,
+    isHintActive: Boolean,
+    hintScale: Float,
+    compact: Boolean,
+    onSelectTool: (HeelToolType) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .widthIn(max = 540.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .height(if (compact) 86.dp else 98.dp)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.frame_tool_tray),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val tools = listOf(
+                HeelToolType.FOOT_SCRAPER,
+                HeelToolType.PUMICE_STONE,
+                HeelToolType.FOOT_MASK,
+                HeelToolType.LOTION
+            )
+
+            for (tool in tools) {
+                val toolStep = when (tool) {
+                    HeelToolType.FOOT_SCRAPER -> 1
+                    HeelToolType.PUMICE_STONE -> 2
+                    HeelToolType.FOOT_MASK -> 3
+                    HeelToolType.LOTION -> 4
+                }
+                val isLocked = currentStep != HeelGameStep.COMPLETED && currentStep.stepNumber < toolStep
+                val isSelected = (tool == selectedTool)
+                val isRecommended = (!isLocked && tool == recommendedTool && isHintActive)
+
+                val iconRes = when (tool) {
+                    HeelToolType.FOOT_SCRAPER -> R.drawable.tool_foot_scraper
+                    HeelToolType.PUMICE_STONE -> R.drawable.tool_pumice_stone
+                    HeelToolType.FOOT_MASK -> R.drawable.tool_foot_mask
+                    HeelToolType.LOTION -> R.drawable.tool_lotion
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("heelToolTile_${tool.name}")
+                        .scale(if (isRecommended) hintScale else 1f)
+                        .alpha(if (isLocked) 0.50f else 1f)
+                        .clickable(
+                            enabled = !isLocked,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelectTool(tool) }
+                ) {
+                    Image(
+                        painter = painterResource(
+                            id = if (isSelected) R.drawable.frame_tool_tile_selected else R.drawable.frame_tool_tile_default
+                        ),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    if (isSelected) {
+                        Image(
+                            painter = painterResource(id = R.drawable.status_selected_check_badge),
+                            contentDescription = "Selected",
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 3.dp, end = 3.dp)
+                                .size(16.dp)
+                        )
+                    } else if (isLocked) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_lock),
+                            contentDescription = "Locked",
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 4.dp)
+                                .size(14.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Image(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = tool.displayName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(0.75f)
+                        )
+                        Text(
+                            text = tool.displayName,
+                            fontSize = if (compact) 9.sp else 10.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            color = if (isSelected) Color(0xFF1F6E6D) else Color(0xFF284245),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 // =============================================================
 // 5. PAUSE DIALOG (04_pause.png)
 // =============================================================
@@ -2691,6 +2979,37 @@ fun LevelCompleteModal(
                                 )
                             }
                         }
+                        GameLevel.LEVEL_4 -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize(0.78f)
+                                    .clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.l4_preview_heel),
+                                    contentDescription = "Heel Repaired",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Image(
+                                    painter = painterResource(id = R.drawable.sparkle_star),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-20).dp, y = 20.dp)
+                                        .size(48.dp)
+                                )
+                                Image(
+                                    painter = painterResource(id = R.drawable.silky_shimmer),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .offset(x = 24.dp, y = (-24).dp)
+                                        .size(42.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -2741,7 +3060,7 @@ fun LevelCompleteModal(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                val hasNextLevel = (level == GameLevel.LEVEL_1 || level == GameLevel.LEVEL_2)
+                val hasNextLevel = (level == GameLevel.LEVEL_1 || level == GameLevel.LEVEL_2 || level == GameLevel.LEVEL_3)
                 if (hasNextLevel) {
                     Image(
                         painter = painterResource(id = R.drawable.btn_next_level),

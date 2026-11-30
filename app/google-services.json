@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "682192534122",
+    "project_id": "squishy-world-asmr-blast",
+    "storage_bucket": "squishy-world-asmr-blast.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:682192534122:android:f559a46aaa03e8305de813",
+        "android_client_info": {
+          "package_name": "com.example.asmrgame"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAaLJgEhLOAJA3x9ZhJVju0kx8FNw0ObI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
